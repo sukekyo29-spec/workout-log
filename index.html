@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<title>筋トレ記録</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #1a1d24;
+    --card2: #232733;
+    --accent: #ff6b35;
+    --accent2: #ffa94d;
+    --text: #eceff4;
+    --sub: #8b93a5;
+    --line: #2d3240;
+    --good: #4ade80;
+  }
+  * {
+    margin: 0; padding: 0; box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 90px;
+  }
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  header {
+    padding: 20px 16px 12px;
+    text-align: center;
+  }
+  header h1 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: 2px;
+  }
+  header h1 span { color: var(--accent); }
+  .container { max-width: 560px; margin: 0 auto; padding: 0 14px; }
+
+  /* --- タブバー --- */
+  nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(26,29,36,.95);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
+    display: flex;
+    z-index: 100;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  nav button {
+    flex: 1;
+    background: none;
+    border: none;
+    color: var(--sub);
+    padding: 12px 0 14px;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+  }
+  nav button .icon { font-size: 22px; pointer-events: none; }
+  nav button span { pointer-events: none; }
+  nav button.active { color: var(--accent); }
+
+  .page { display: none; animation: fadein .2s ease; }
+  .page.active { display: block; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(4px);} to { opacity: 1; transform: none;} }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    font-size: 13px;
+    color: var(--sub);
+    font-weight: 600;
+    margin-bottom: 12px;
+    letter-spacing: 1px;
+  }
+  label { font-size: 12px; color: var(--sub); display: block; margin-bottom: 6px; }
+  select, input[type="date"], input[type="number"], input[type="text"] {
+    width: 100%;
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 16px;
+    padding: 12px;
+    font-family: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    min-height: 47px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 10px; margin-bottom: 12px; }
+  .row > div { flex: 1; }
+
+  /* ステッパー */
+  .stepper { display: flex; align-items: stretch; gap: 6px; }
+  .stepper input {
+    text-align: center;
+    font-weight: 700;
+    font-size: 18px;
+    padding-left: 2px;
+    padding-right: 2px;
+    min-width: 0;
+  }
+  .stepper button {
+    width: 48px;
+    min-height: 47px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--card2);
+    color: var(--accent2);
+    font-size: 22px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .stepper button:active { background: var(--line); }
+  @media (max-width: 400px) {
+    .stepper button { width: 40px; }
+  }
+
+  .btn-main {
+    width: 100%;
+    background: linear-gradient(135deg, var(--accent), #ff8c42);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    padding: 16px;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 16px rgba(255,107,53,.3);
+  }
+  .btn-main:active { transform: scale(.98); }
+  .btn-sub {
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--sub);
+    font-size: 13px;
+    padding: 10px 14px;
+    min-height: 47px;
+  }
+  .btn-sub:active { background: var(--line); }
+
+  #new-ex-row { display: none; }
+  #new-ex-row.show { display: flex; }
+
+  .last-record {
+    font-size: 13px;
+    color: var(--sub);
+    background: var(--card2);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    line-height: 1.6;
+  }
+  .last-record b { color: var(--accent2); }
+
+  /* セットリスト */
+  .set-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+  }
+  .set-item:last-child { border-bottom: none; }
+  .set-num {
+    background: var(--card2);
+    color: var(--accent2);
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 8px;
+    padding: 4px 8px;
+    flex-shrink: 0;
+  }
+  .set-detail { flex: 1; }
+  .set-detail .ex-name { font-weight: 700; }
+  .set-detail .ex-val { color: var(--sub); font-size: 13px; }
+  .set-detail .ex-val b { color: var(--text); font-size: 15px; }
+  .del-btn {
+    background: none;
+    border: none;
+    color: var(--sub);
+    font-size: 18px;
+    padding: 10px 12px;
+    margin: -6px -8px -6px 0;
+  }
+  .del-btn:active { color: #f87171; }
+  .empty { text-align: center; color: var(--sub); font-size: 13px; padding: 24px 0; }
+
+  /* カレンダー */
+  .cal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .cal-header .month-label { font-size: 17px; font-weight: 800; }
+  .cal-header button {
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    width: 44px; height: 44px;
+    font-size: 18px;
+  }
+  .cal-header button:active { background: var(--line); }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+  }
+  .cal-dow {
+    text-align: center;
+    font-size: 11px;
+    color: var(--sub);
+    padding: 6px 0;
+    font-weight: 600;
+  }
+  .cal-dow.sun { color: #f87171; }
+  .cal-dow.sat { color: #60a5fa; }
+  .cal-day {
+    aspect-ratio: 1;
+    min-height: 42px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 14px;
+    cursor: pointer;
+    position: relative;
+    border: 1px solid transparent;
+    gap: 2px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .cal-day:not(.blank):active { background: var(--card2); }
+  .cal-day.today { border-color: var(--accent); }
+  .cal-day.selected { background: var(--accent); color: #fff; font-weight: 800; }
+  .cal-day .dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    background: var(--good);
+    pointer-events: none;
+  }
+  .cal-day.selected .dot { background: #fff; }
+  .cal-day .dot.none { background: transparent; }
+
+  .day-detail-title {
+    font-size: 14px;
+    font-weight: 700;
+    margin: 4px 0 10px;
+    color: var(--accent2);
+  }
+
+  /* 履歴 */
+  .ex-summary {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    cursor: pointer;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .ex-summary:active { background: var(--card2); }
+  .ex-summary .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ex-summary .name { font-weight: 800; font-size: 15px; }
+  .ex-summary .max {
+    color: var(--accent2);
+    font-weight: 800;
+    font-size: 15px;
+  }
+  .ex-summary .max small { color: var(--sub); font-weight: 400; font-size: 11px; margin-left: 2px;}
+  .ex-summary .meta { font-size: 12px; color: var(--sub); margin-top: 4px; }
+  .ex-history { margin-top: 10px; display: none; border-top: 1px solid var(--line); padding-top: 8px; }
+  .ex-summary.open .ex-history { display: block; }
+  .hist-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 6px 0;
+    color: var(--sub);
+  }
+  .hist-row b { color: var(--text); }
+
+  .toast {
+    position: fixed;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--good);
+    color: #0f1115;
+    font-weight: 800;
+    font-size: 14px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    opacity: 0;
+    transition: all .25s ease;
+    pointer-events: none;
+    z-index: 200;
+    white-space: nowrap;
+    max-width: 90vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.error { background: #f87171; }
+</style>
+</head>
+<body>
+
+<header><h1>💪 筋トレ<span>記録</span></h1></header>
+
+<div class="container">
+
+  <!-- ============ 記録ページ ============ -->
+  <div class="page active" id="page-log">
+    <div class="card">
+      <h2>ワークアウトを記録</h2>
+      <div class="row">
+        <div>
+          <label>日付</label>
+          <input type="date" id="log-date">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>種目</label>
+          <select id="exercise-select"></select>
+        </div>
+        <div style="flex:0 0 auto; display:flex; align-items:flex-end;">
+          <button class="btn-sub" id="show-add-exercise" type="button">＋種目追加</button>
+        </div>
+      </div>
+      <div class="row" id="new-ex-row">
+        <div>
+          <input type="text" id="new-ex-name" placeholder="新しい種目名を入力">
+        </div>
+        <div style="flex:0 0 auto; display:flex; gap:6px;">
+          <button class="btn-sub" id="confirm-add-exercise" type="button" style="color:var(--good);">追加</button>
+          <button class="btn-sub" id="cancel-add-exercise" type="button">✕</button>
+        </div>
+      </div>
+      <div class="last-record" id="last-record">前回の記録なし</div>
+      <div class="row">
+        <div>
+          <label>重量 (kg)</label>
+          <div class="stepper">
+            <button type="button" data-target="weight" data-delta="-2.5">－</button>
+            <input type="number" id="weight" value="20" step="2.5" min="0" inputmode="decimal">
+            <button type="button" data-target="weight" data-delta="2.5">＋</button>
+          </div>
+        </div>
+        <div>
+          <label>回数 (レップ)</label>
+          <div class="stepper">
+            <button type="button" data-target="reps" data-delta="-1">－</button>
+            <input type="number" id="reps" value="10" step="1" min="1" inputmode="numeric">
+            <button type="button" data-target="reps" data-delta="1">＋</button>
+          </div>
+        </div>
+      </div>
+      <button class="btn-main" id="add-set-btn" type="button">セットを記録 ✓</button>
+    </div>
+
+    <div class="card">
+      <h2 id="today-sets-title">この日の記録</h2>
+      <div id="today-sets"></div>
+    </div>
+  </div>
+
+  <!-- ============ カレンダーページ ============ -->
+  <div class="page" id="page-calendar">
+    <div class="card">
+      <div class="cal-header">
+        <button type="button" id="cal-prev">‹</button>
+        <div class="month-label" id="month-label"></div>
+        <button type="button" id="cal-next">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+    <div class="card" id="day-detail-card" style="display:none;">
+      <div class="day-detail-title" id="day-detail-title"></div>
+      <div id="day-detail"></div>
+    </div>
+  </div>
+
+  <!-- ============ 履歴ページ ============ -->
+  <div class="page" id="page-history">
+    <div id="history-list"></div>
+  </div>
+
+</div>
+
+<nav>
+  <button type="button" class="active" data-page="log"><span class="icon">📝</span><span>記録</span></button>
+  <button type="button" data-page="calendar"><span class="icon">📅</span><span>カレンダー</span></button>
+  <button type="button" data-page="history"><span class="icon">📊</span><span>履歴</span></button>
+</nav>
+
+<div class="toast" id="toast">記録しました！</div>
+
+<script>
+"use strict";
+
+// ============ データ管理 ============
+var DEFAULT_EXERCISES = [
+  "ベンチプレス", "スクワット", "デッドリフト", "ショルダープレス",
+  "ラットプルダウン", "バーベルロウ", "アームカール", "レッグプレス",
+  "チェストプレス", "サイドレイズ", "腹筋（クランチ）", "懸垂"
+];
+
+function loadLogs() {
+  try { return JSON.parse(localStorage.getItem("workoutLogs")) || []; }
+  catch (e) { return []; }
+}
+function saveLogs(l) {
+  try { localStorage.setItem("workoutLogs", JSON.stringify(l)); }
+  catch (e) { showToast("保存できませんでした", true); }
+}
+function loadExercises() {
+  try { return JSON.parse(localStorage.getItem("workoutExercises")) || DEFAULT_EXERCISES.slice(); }
+  catch (e) { return DEFAULT_EXERCISES.slice(); }
+}
+function saveExercises(list) {
+  try { localStorage.setItem("workoutExercises", JSON.stringify(list)); }
+  catch (e) { /* noop */ }
+}
+
+var logs = loadLogs();
+var exercises = loadExercises();
+
+// ============ ユーティリティ ============
+function pad2(n) { return String(n).length < 2 ? "0" + n : String(n); }
+function todayStr() {
+  var d = new Date();
+  return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+}
+function fmtDate(s) {
+  var p = s.split("-");
+  return Number(p[1]) + "月" + Number(p[2]) + "日";
+}
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+var toastTimer = null;
+function showToast(msg, isError) {
+  var t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.toggle("error", !!isError);
+  t.classList.add("show");
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.remove("show"); }, 1600);
+}
+
+// ============ ページ切替 ============
+function showPage(name) {
+  document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
+  document.getElementById("page-" + name).classList.add("active");
+  document.querySelectorAll("nav button").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-page") === name);
+  });
+  if (name === "calendar") renderCalendar();
+  if (name === "history") renderHistory();
+}
+
+// ============ 記録ページ ============
+function renderExerciseSelect() {
+  var sel = document.getElementById("exercise-select");
+  var current = sel.value;
+  sel.innerHTML = exercises.map(function (e) {
+    return '<option value="' + escapeHtml(e) + '">' + escapeHtml(e) + "</option>";
+  }).join("");
+  if (current && exercises.indexOf(current) !== -1) sel.value = current;
+}
+
+function confirmAddExercise() {
+  var input = document.getElementById("new-ex-name");
+  var name = input.value.trim();
+  if (!name) { showToast("種目名を入力してください", true); return; }
+  if (exercises.indexOf(name) === -1) {
+    exercises.push(name);
+    saveExercises(exercises);
+    renderExerciseSelect();
+  }
+  document.getElementById("exercise-select").value = name;
+  input.value = "";
+  document.getElementById("new-ex-row").classList.remove("show");
+  updateLastRecord();
+  showToast("「" + name + "」を追加しました");
+}
+
+function step(id, delta) {
+  var input = document.getElementById(id);
+  var v = parseFloat(input.value) || 0;
+  v = Math.max(id === "reps" ? 1 : 0, v + delta);
+  input.value = Math.round(v * 100) / 100;
+}
+
+function updateLastRecord() {
+  var ex = document.getElementById("exercise-select").value;
+  var el = document.getElementById("last-record");
+  var past = logs.filter(function (l) { return l.exercise === ex; })
+    .sort(function (a, b) { return b.date < a.date ? -1 : b.date > a.date ? 1 : 0; });
+  if (past.length === 0) {
+    el.innerHTML = "🔰 この種目の記録はまだありません";
+    return;
+  }
+  var lastDate = past[0].date;
+  var lastDaySets = past.filter(function (l) { return l.date === lastDate; });
+  var summary = lastDaySets.map(function (s) { return s.weight + "kg×" + s.reps; }).join("、 ");
+  el.innerHTML = "⏮ 前回 (" + fmtDate(lastDate) + ")：<b>" + escapeHtml(summary) + "</b>";
+  var last = lastDaySets[lastDaySets.length - 1];
+  document.getElementById("weight").value = last.weight;
+  document.getElementById("reps").value = last.reps;
+}
+
+function addSet() {
+  var date = document.getElementById("log-date").value || todayStr();
+  var exercise = document.getElementById("exercise-select").value;
+  var weight = parseFloat(document.getElementById("weight").value);
+  var reps = parseInt(document.getElementById("reps").value, 10);
+  if (!exercise) { showToast("種目を選択してください", true); return; }
+  if (isNaN(weight) || weight < 0) { showToast("重量を入力してください", true); return; }
+  if (isNaN(reps) || reps < 1) { showToast("回数を入力してください", true); return; }
+  logs.push({ id: Date.now(), date: date, exercise: exercise, weight: weight, reps: reps });
+  saveLogs(logs);
+  renderTodaySets();
+  showToast(exercise + " " + weight + "kg×" + reps + " 記録！");
+}
+
+function deleteSet(id) {
+  logs = logs.filter(function (l) { return l.id !== id; });
+  saveLogs(logs);
+  renderTodaySets();
+  updateLastRecord();
+}
+
+function renderTodaySets() {
+  var date = document.getElementById("log-date").value || todayStr();
+  document.getElementById("today-sets-title").textContent =
+    date === todayStr() ? "今日の記録" : fmtDate(date) + " の記録";
+  var daySets = logs.filter(function (l) { return l.date === date; });
+  var box = document.getElementById("today-sets");
+  if (daySets.length === 0) {
+    box.innerHTML = '<div class="empty">まだ記録がありません。<br>最初のセットを記録しましょう！</div>';
+    return;
+  }
+  var counters = {};
+  box.innerHTML = daySets.map(function (s) {
+    counters[s.exercise] = (counters[s.exercise] || 0) + 1;
+    return '<div class="set-item">' +
+      '<span class="set-num">' + counters[s.exercise] + 'セット目</span>' +
+      '<div class="set-detail">' +
+        '<div class="ex-name">' + escapeHtml(s.exercise) + '</div>' +
+        '<div class="ex-val"><b>' + s.weight + '</b>kg × <b>' + s.reps + '</b>回</div>' +
+      '</div>' +
+      '<button type="button" class="del-btn" data-del-id="' + s.id + '">✕</button>' +
+    '</div>';
+  }).join("");
+  box.querySelectorAll("[data-del-id]").forEach(function (b) {
+    on(b, function () { deleteSet(Number(b.getAttribute("data-del-id"))); });
+  });
+}
+
+// ============ カレンダーページ ============
+var calYear, calMonth; // month: 0-11
+var selectedDate = null;
+
+function moveMonth(delta) {
+  calMonth += delta;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+}
+
+function renderCalendar() {
+  if (calYear === undefined) {
+    var now = new Date();
+    calYear = now.getFullYear();
+    calMonth = now.getMonth();
+  }
+  var grid = document.getElementById("cal-grid");
+  var dows = ["日", "月", "火", "水", "木", "金", "土"];
+  var html = dows.map(function (d, i) {
+    return '<div class="cal-dow ' + (i === 0 ? "sun" : i === 6 ? "sat" : "") + '">' + d + "</div>";
+  }).join("");
+
+  var first = new Date(calYear, calMonth, 1).getDay();
+  var daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  var trainedDays = {};
+  logs.forEach(function (l) { trainedDays[l.date] = true; });
+  var today = todayStr();
+
+  for (var i = 0; i < first; i++) html += '<div class="cal-day blank"></div>';
+  for (var d = 1; d <= daysInMonth; d++) {
+    var ds = calYear + "-" + pad2(calMonth + 1) + "-" + pad2(d);
+    var classes = ["cal-day"];
+    if (ds === today) classes.push("today");
+    if (ds === selectedDate) classes.push("selected");
+    var dot = trainedDays[ds] ? '<span class="dot"></span>' : '<span class="dot none"></span>';
+    html += '<div class="' + classes.join(" ") + '" data-date="' + ds + '">' + d + dot + "</div>";
+  }
+  grid.innerHTML = html;
+  grid.querySelectorAll(".cal-day[data-date]").forEach(function (c) {
+    on(c, function () { selectDay(c.getAttribute("data-date")); });
+  });
+
+  var monthPrefix = calYear + "-" + pad2(calMonth + 1);
+  var count = Object.keys(trainedDays).filter(function (d2) {
+    return d2.indexOf(monthPrefix) === 0;
+  }).length;
+  document.getElementById("month-label").textContent =
+    calYear + "年 " + (calMonth + 1) + "月（" + count + "日）";
+}
+
+function selectDay(ds) {
+  selectedDate = ds;
+  renderCalendar();
+  var daySets = logs.filter(function (l) { return l.date === ds; });
+  var card = document.getElementById("day-detail-card");
+  var title = document.getElementById("day-detail-title");
+  var box = document.getElementById("day-detail");
+  card.style.display = "block";
+  title.textContent = fmtDate(ds) + " のワークアウト";
+  if (daySets.length === 0) {
+    box.innerHTML = '<div class="empty">この日の記録はありません</div>';
+    return;
+  }
+  var groups = {};
+  daySets.forEach(function (s) {
+    (groups[s.exercise] = groups[s.exercise] || []).push(s);
+  });
+  box.innerHTML = Object.keys(groups).map(function (ex) {
+    var sets = groups[ex];
+    var detail = sets.map(function (s) {
+      return "<b>" + s.weight + "</b>kg×<b>" + s.reps + "</b>";
+    }).join("、 ");
+    return '<div class="set-item"><div class="set-detail">' +
+      '<div class="ex-name">' + escapeHtml(ex) + '</div>' +
+      '<div class="ex-val">' + detail + ' （' + sets.length + 'セット）</div>' +
+    '</div></div>';
+  }).join("");
+}
+
+// ============ 履歴ページ ============
+function renderHistory() {
+  var box = document.getElementById("history-list");
+  if (logs.length === 0) {
+    box.innerHTML = '<div class="card"><div class="empty">記録がありません。<br>「記録」タブから始めましょう！</div></div>';
+    return;
+  }
+  var groups = {};
+  logs.forEach(function (l) { (groups[l.exercise] = groups[l.exercise] || []).push(l); });
+
+  var sorted = Object.keys(groups).sort(function (a, b) {
+    var lastA = groups[a].reduce(function (m, l) { return l.date > m ? l.date : m; }, "");
+    var lastB = groups[b].reduce(function (m, l) { return l.date > m ? l.date : m; }, "");
+    return lastB < lastA ? -1 : lastB > lastA ? 1 : 0;
+  });
+
+  box.innerHTML = sorted.map(function (ex) {
+    var sets = groups[ex];
+    var maxWeight = sets.reduce(function (m, s) { return s.weight > m ? s.weight : m; }, 0);
+    var daysSeen = {};
+    sets.forEach(function (s) { daysSeen[s.date] = true; });
+    var days = Object.keys(daysSeen).sort().reverse();
+    var lastDate = days[0];
+    var histRows = days.slice(0, 10).map(function (d) {
+      var daySets = sets.filter(function (s) { return s.date === d; });
+      var detail = daySets.map(function (s) {
+        return "<b>" + s.weight + "</b>kg×<b>" + s.reps + "</b>";
+      }).join("、");
+      return '<div class="hist-row"><span>' + d.replace(/-/g, "/") + '</span><span>' + detail + '</span></div>';
+    }).join("");
+    return '<div class="ex-summary" data-toggle-history="1">' +
+      '<div class="top">' +
+        '<span class="name">' + escapeHtml(ex) + '</span>' +
+        '<span class="max">' + maxWeight + '<small>kg MAX</small></span>' +
+      '</div>' +
+      '<div class="meta">最終: ' + fmtDate(lastDate) + ' ・ 合計 ' + days.length + '回のトレーニング ・ タップで詳細</div>' +
+      '<div class="ex-history">' + histRows + '</div>' +
+    '</div>';
+  }).join("");
+  box.querySelectorAll("[data-toggle-history]").forEach(function (c) {
+    on(c, function () { c.classList.toggle("open"); });
+  });
+}
+
+// ============ イベント（各要素に直接リスナーを登録） ============
+function on(el, fn) {
+  if (el) el.addEventListener("click", function (e) { e.preventDefault(); fn(e); });
+}
+
+function bindStaticEvents() {
+  document.querySelectorAll("nav button[data-page]").forEach(function (b) {
+    on(b, function () { showPage(b.getAttribute("data-page")); });
+  });
+  document.querySelectorAll("button[data-target]").forEach(function (b) {
+    on(b, function () {
+      step(b.getAttribute("data-target"), parseFloat(b.getAttribute("data-delta")));
+    });
+  });
+  on(document.getElementById("add-set-btn"), addSet);
+  on(document.getElementById("show-add-exercise"), function () {
+    document.getElementById("new-ex-row").classList.add("show");
+    document.getElementById("new-ex-name").focus();
+  });
+  on(document.getElementById("confirm-add-exercise"), confirmAddExercise);
+  on(document.getElementById("cancel-add-exercise"), function () {
+    document.getElementById("new-ex-row").classList.remove("show");
+  });
+  on(document.getElementById("cal-prev"), function () { moveMonth(-1); });
+  on(document.getElementById("cal-next"), function () { moveMonth(1); });
+}
+
+document.getElementById("log-date").addEventListener("change", renderTodaySets);
+document.getElementById("exercise-select").addEventListener("change", updateLastRecord);
+document.getElementById("new-ex-name").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") confirmAddExercise();
+});
+
+// ============ 初期化 ============
+bindStaticEvents();
+document.getElementById("log-date").value = todayStr();
+renderExerciseSelect();
+updateLastRecord();
+renderTodaySets();
+</script>
+</body>
+</html>
