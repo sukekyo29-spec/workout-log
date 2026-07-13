@@ -335,6 +335,55 @@
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .toast.error { background: #f87171; }
+
+  /* 種目管理モーダル */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.6);
+    z-index: 150;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .overlay.show { display: flex; }
+  .modal {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 20px 20px 0 0;
+    width: 100%;
+    max-width: 560px;
+    max-height: 75vh;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    animation: fadein .2s ease;
+  }
+  .modal h2 { font-size: 15px; font-weight: 800; margin-bottom: 4px; }
+  .modal .note { font-size: 12px; color: var(--sub); margin-bottom: 10px; line-height: 1.6; }
+  .ex-manage-list { overflow-y: auto; flex: 1; }
+  .ex-manage-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .ex-manage-item:last-child { border-bottom: none; }
+  .ex-manage-item .nm { flex: 1; font-size: 15px; font-weight: 600; word-break: break-all; }
+  .ex-manage-item input[type="text"] { flex: 1; min-width: 0; }
+  .icon-btn {
+    background: var(--card2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--text);
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .icon-btn:active { background: var(--line); }
+  .icon-btn.danger { color: #f87171; }
 </style>
 </head>
 <body>
@@ -358,8 +407,9 @@
           <label>種目</label>
           <select id="exercise-select"></select>
         </div>
-        <div style="flex:0 0 auto; display:flex; align-items:flex-end;">
+        <div style="flex:0 0 auto; display:flex; align-items:flex-end; gap:6px;">
           <button class="btn-sub" id="show-add-exercise" type="button">＋種目追加</button>
+          <button class="btn-sub" id="manage-exercise" type="button" title="種目を編集">✎</button>
         </div>
       </div>
       <div class="row" id="new-ex-row">
@@ -427,6 +477,15 @@
   <button type="button" data-page="calendar"><span class="icon">📅</span><span>カレンダー</span></button>
   <button type="button" data-page="history"><span class="icon">📊</span><span>履歴</span></button>
 </nav>
+
+<div class="overlay" id="ex-overlay">
+  <div class="modal">
+    <h2>種目の管理</h2>
+    <div class="note">✎ で名前を変更（過去の記録も新しい名前に引き継がれます）。✕ でリストから削除（過去の記録は消えません）。</div>
+    <div class="ex-manage-list" id="ex-manage-list"></div>
+    <button class="btn-sub" id="close-ex-overlay" type="button" style="margin-top:12px; color:var(--text);">閉じる</button>
+  </div>
+</div>
 
 <div class="toast" id="toast">記録しました！</div>
 
@@ -519,6 +578,116 @@ function confirmAddExercise() {
   document.getElementById("new-ex-row").classList.remove("show");
   updateLastRecord();
   showToast("「" + name + "」を追加しました");
+}
+
+// ============ 種目の管理 ============
+var editingExIndex = -1;
+
+function openExerciseManager() {
+  editingExIndex = -1;
+  renderExerciseManager();
+  document.getElementById("ex-overlay").classList.add("show");
+}
+function closeExerciseManager() {
+  document.getElementById("ex-overlay").classList.remove("show");
+}
+
+function renderExerciseManager() {
+  var box = document.getElementById("ex-manage-list");
+  if (exercises.length === 0) {
+    box.innerHTML = '<div class="empty">種目がありません</div>';
+    return;
+  }
+  box.innerHTML = exercises.map(function (e, i) {
+    if (i === editingExIndex) {
+      return '<div class="ex-manage-item">' +
+        '<input type="text" id="ex-edit-input" value="' + escapeHtml(e) + '">' +
+        '<button type="button" class="icon-btn" data-save-ex="' + i + '" style="color:var(--good);">✓</button>' +
+        '<button type="button" class="icon-btn" data-cancel-ex="1">✕</button>' +
+      '</div>';
+    }
+    return '<div class="ex-manage-item">' +
+      '<span class="nm">' + escapeHtml(e) + '</span>' +
+      '<button type="button" class="icon-btn" data-edit-ex="' + i + '">✎</button>' +
+      '<button type="button" class="icon-btn danger" data-del-ex="' + i + '">✕</button>' +
+    '</div>';
+  }).join("");
+
+  box.querySelectorAll("[data-edit-ex]").forEach(function (b) {
+    on(b, function () {
+      editingExIndex = Number(b.getAttribute("data-edit-ex"));
+      renderExerciseManager();
+      var inp = document.getElementById("ex-edit-input");
+      if (inp) { inp.focus(); inp.select(); }
+    });
+  });
+  box.querySelectorAll("[data-save-ex]").forEach(function (b) {
+    on(b, function () {
+      var inp = document.getElementById("ex-edit-input");
+      renameExercise(Number(b.getAttribute("data-save-ex")), inp ? inp.value : "");
+    });
+  });
+  box.querySelectorAll("[data-cancel-ex]").forEach(function (b) {
+    on(b, function () {
+      editingExIndex = -1;
+      renderExerciseManager();
+    });
+  });
+  box.querySelectorAll("[data-del-ex]").forEach(function (b) {
+    on(b, function () { deleteExercise(Number(b.getAttribute("data-del-ex"))); });
+  });
+
+  var editInput = document.getElementById("ex-edit-input");
+  if (editInput) {
+    editInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") renameExercise(editingExIndex, editInput.value);
+    });
+  }
+}
+
+function renameExercise(index, newName) {
+  var oldName = exercises[index];
+  newName = String(newName).trim();
+  if (!newName) { showToast("種目名を入力してください", true); return; }
+  if (newName === oldName) {
+    editingExIndex = -1;
+    renderExerciseManager();
+    return;
+  }
+  if (exercises.indexOf(newName) !== -1) { showToast("その種目名は既にあります", true); return; }
+
+  var sel = document.getElementById("exercise-select");
+  var wasSelected = sel.value === oldName;
+
+  exercises[index] = newName;
+  saveExercises(exercises);
+  logs.forEach(function (l) { if (l.exercise === oldName) l.exercise = newName; });
+  saveLogs(logs);
+
+  editingExIndex = -1;
+  renderExerciseManager();
+  renderExerciseSelect();
+  if (wasSelected) sel.value = newName;
+  updateLastRecord();
+  renderTodaySets();
+  showToast("「" + newName + "」に変更しました");
+}
+
+function deleteExercise(index) {
+  var name = exercises[index];
+  var hasLogs = logs.some(function (l) { return l.exercise === name; });
+  var msg = "「" + name + "」を種目リストから削除しますか？" +
+    (hasLogs ? "\n（過去の記録は消えません）" : "");
+  if (!confirm(msg)) return;
+
+  exercises.splice(index, 1);
+  saveExercises(exercises);
+
+  editingExIndex = -1;
+  renderExerciseManager();
+  renderExerciseSelect();
+  updateLastRecord();
+  showToast("「" + name + "」を削除しました");
 }
 
 function step(id, delta) {
@@ -743,6 +912,11 @@ function bindStaticEvents() {
   });
   on(document.getElementById("cal-prev"), function () { moveMonth(-1); });
   on(document.getElementById("cal-next"), function () { moveMonth(1); });
+  on(document.getElementById("manage-exercise"), openExerciseManager);
+  on(document.getElementById("close-ex-overlay"), closeExerciseManager);
+  document.getElementById("ex-overlay").addEventListener("click", function (e) {
+    if (e.target === this) closeExerciseManager();
+  });
 }
 
 document.getElementById("log-date").addEventListener("change", renderTodaySets);
